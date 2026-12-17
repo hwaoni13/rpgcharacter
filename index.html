@@ -1,0 +1,2878 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RPG 캐릭터 시트 생성기 — 마도서 에디션</title>
+  <style>
+    /* =========================================
+       Theme Variables & Reset (Zero Dependencies)
+    ========================================= */
+    :root {
+      --accent: #d4a44d;
+      --accent-soft: rgba(212, 164, 77, 0.16);
+      --accent-glow: rgba(212, 164, 77, 0.35);
+      --accent-text: #1b160d;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+      --font-serif: "Noto Serif KR", "Batang", "Iowan Old Style", "Georgia", serif;
+      --transition: 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #101216;
+      --bg-pattern: radial-gradient(circle at 15% 10%, rgba(212, 164, 77, 0.08), transparent 40%),
+                    radial-gradient(circle at 85% 90%, rgba(92, 128, 188, 0.08), transparent 45%);
+      --surface: #181c24;
+      --surface-elevated: #202530;
+      --surface-input: #12151c;
+      --border: #2c3342;
+      --border-subtle: #232836;
+      --text: #eef1f6;
+      --text-muted: #98a2b3;
+      --text-dim: #6f7889;
+      --card-bg: linear-gradient(160deg, #1b1f29 0%, #141720 100%);
+      --card-inner: rgba(255, 255, 255, 0.03);
+      --shadow-card: 0 22px 50px rgba(0, 0, 0, 0.55);
+      --danger: #f06565;
+      --danger-soft: rgba(240, 101, 101, 0.14);
+      --hp-color: #e05263;
+      --mp-color: #4f9cf9;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4efe4;
+      --bg-pattern: radial-gradient(circle at 20% 0%, rgba(212, 164, 77, 0.12), transparent 45%),
+                    radial-gradient(circle at 80% 100%, rgba(166, 128, 86, 0.12), transparent 45%);
+      --surface: #fffdf8;
+      --surface-elevated: #f8f2e6;
+      --surface-input: #fcfaf4;
+      --border: #dfd3bd;
+      --border-subtle: #ebe2d2;
+      --text: #272119;
+      --text-muted: #65594a;
+      --text-dim: #8a7e6e;
+      --card-bg: linear-gradient(160deg, #fffdf7 0%, #f5ecda 100%);
+      --card-inner: rgba(94, 72, 42, 0.045);
+      --shadow-card: 0 18px 40px rgba(74, 56, 30, 0.14);
+      --danger: #c93b3b;
+      --danger-soft: rgba(201, 59, 59, 0.1);
+      --hp-color: #d13b4f;
+      --mp-color: #2f7ae5;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      background-image: var(--bg-pattern);
+      background-attachment: fixed;
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    /* =========================================
+       Top Navigation Bar
+    ========================================= */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 18px var(--accent-glow);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-family: var(--font-serif);
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand p {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* =========================================
+       Buttons
+    ========================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      transition: transform var(--transition), border-color var(--transition), background var(--transition), box-shadow var(--transition);
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      border-color: var(--accent);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: transparent;
+      color: var(--danger);
+    }
+
+    .btn-danger:hover {
+      border-color: var(--danger);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+
+    .btn-icon {
+      padding: 8px;
+      min-width: 34px;
+      min-height: 34px;
+    }
+
+    .btn-dice {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+      color: var(--accent);
+    }
+
+    .btn-dice:hover {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    /* =========================================
+       Main Two-Column Layout
+    ========================================= */
+    .workspace {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* =========================================
+       Left Panel: Editor
+    ========================================= */
+    .editor-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-elevated);
+    }
+
+    .tab-btn {
+      padding: 13px 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+      transition: color var(--transition), border-color var(--transition), background var(--transition);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: color-mix(in srgb, var(--accent) 6%, transparent);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: var(--surface);
+    }
+
+    .vault-count {
+      font-size: 0.7rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .tab-content {
+      display: none;
+      padding: 20px;
+    }
+
+    .tab-content.active {
+      display: block;
+      animation: fadeSlide 0.22s ease;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-group {
+      margin-bottom: 20px;
+    }
+
+    .section-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .input-row input,
+    .input-row select {
+      flex: 1;
+      min-width: 0;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--surface-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-size: 0.9rem;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 92px;
+      line-height: 1.55;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--surface);
+      box-shadow: 0 0 8px var(--accent-glow);
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--surface);
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+
+    /* Switch Toggle */
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-label input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    /* Theme Color Picker */
+    .color-picker-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+      transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .swatch:hover {
+      transform: scale(1.12);
+    }
+
+    .swatch.active {
+      border-color: var(--text);
+      transform: scale(1.12);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .custom-color {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px 3px 4px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-input);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .custom-color input[type="color"] {
+      width: 22px;
+      height: 22px;
+      border: none;
+      background: none;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    /* Avatar Picker */
+    .avatar-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .avatar-opt {
+      aspect-ratio: 1;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-input);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-muted);
+      transition: border-color var(--transition), background var(--transition), color var(--transition), transform var(--transition);
+    }
+
+    .avatar-opt svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .avatar-opt span {
+      font-size: 0.65rem;
+      font-weight: 600;
+    }
+
+    .avatar-opt:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .avatar-opt.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .upload-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .file-input-hidden {
+      display: none;
+    }
+
+    /* Stats Editor */
+    .stat-pool-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+    }
+
+    .pool-metrics {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .pool-metrics strong {
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+
+    .pool-metrics span {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .pool-status {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .pool-status.over {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .stat-editor-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stat-editor-row {
+      display: grid;
+      grid-template-columns: 78px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--surface-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .stat-label-box {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+
+    .stat-label-box .ko {
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
+    .stat-label-box .en {
+      font-size: 0.68rem;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .stat-stepper {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-stepper button {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      transition: border-color var(--transition), background var(--transition);
+    }
+
+    .stat-stepper button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .stat-val-badge {
+      min-width: 34px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 0.98rem;
+      color: var(--text);
+    }
+
+    .stat-mod {
+      font-size: 0.72rem;
+      color: var(--accent);
+      min-width: 26px;
+      text-align: right;
+      font-weight: 600;
+    }
+
+    /* Tag Chips Editor */
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .tag-chip.accent {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+      color: var(--text);
+    }
+
+    .tag-chip button {
+      color: var(--text-dim);
+      font-size: 0.95rem;
+      line-height: 1;
+      padding: 0 2px;
+      transition: color 0.15s;
+    }
+
+    .tag-chip button:hover {
+      color: var(--danger);
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .preset-chip {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      border: 1px dashed var(--border);
+      color: var(--text-muted);
+      transition: all 0.15s;
+    }
+
+    .preset-chip:hover, .preset-chip.selected {
+      border-style: solid;
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Vault List */
+    .vault-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .vault-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--surface-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      transition: border-color var(--transition), transform var(--transition);
+    }
+
+    .vault-item:hover {
+      border-color: var(--accent);
+    }
+
+    .vault-item.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .vault-item-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .vault-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid;
+      flex-shrink: 0;
+      overflow: hidden;
+      background: var(--surface-elevated);
+    }
+
+    .vault-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .vault-avatar svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .vault-meta {
+      min-width: 0;
+    }
+
+    .vault-meta strong {
+      display: block;
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .vault-meta span {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .vault-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .empty-vault {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+    }
+
+    /* =========================================
+       Right Panel: Live Character Sheet Card
+    ========================================= */
+    .preview-column {
+      position: sticky;
+      top: 76px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .preview-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .preview-toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* The Sheet Card Itself */
+    .sheet-card {
+      position: relative;
+      background: var(--card-bg);
+      border: 2px solid var(--accent);
+      border-radius: 20px;
+      padding: 26px 24px 22px;
+      box-shadow: var(--shadow-card), 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent) inset;
+      overflow: hidden;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    /* Subtle ornate corners */
+    .corner {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-color: var(--accent);
+      opacity: 0.75;
+      pointer-events: none;
+    }
+    .corner-tl { top: 8px; left: 8px; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 8px; }
+    .corner-tr { top: 8px; right: 8px; border-top: 2px solid; border-right: 2px solid; border-top-right-radius: 8px; }
+    .corner-bl { bottom: 8px; left: 8px; border-bottom: 2px solid; border-left: 2px solid; border-bottom-left-radius: 8px; }
+    .corner-br { bottom: 8px; right: 8px; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 8px; }
+
+    .sheet-glow {
+      position: absolute;
+      top: -60px;
+      right: -60px;
+      width: 220px;
+      height: 220px;
+      background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .card-header {
+      position: relative;
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      padding-bottom: 18px;
+      border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+    }
+
+    .portrait-frame {
+      width: 96px;
+      height: 96px;
+      border-radius: 16px;
+      border: 2px solid var(--accent);
+      background: radial-gradient(circle at 30% 25%, var(--accent-soft), var(--surface-input));
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25), 0 0 20px var(--accent-glow);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .portrait-frame svg {
+      width: 52px;
+      height: 52px;
+    }
+
+    .portrait-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .identity-block {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .identity-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .card-title-tag {
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .level-badge {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      flex-shrink: 0;
+    }
+
+    .card-name {
+      font-family: var(--font-serif);
+      font-size: 1.7rem;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+      word-break: keep-all;
+    }
+
+    .meta-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .meta-badge {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--card-inner);
+      border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+      color: var(--text);
+    }
+
+    /* HP / MP Vitals */
+    .vitals-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .vital-box {
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--card-inner);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .vital-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .vital-head .val {
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+
+    .vital-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--border) 65%, transparent);
+      overflow: hidden;
+    }
+
+    .vital-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .vital-fill.hp { background: linear-gradient(90deg, #c9384f, var(--hp-color)); }
+    .vital-fill.mp { background: linear-gradient(90deg, #2d6fd6, var(--mp-color)); }
+
+    /* Stats & Radar Visualization */
+    .stats-visual-grid {
+      display: grid;
+      grid-template-columns: 185px minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--card-inner);
+      border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border-subtle));
+      margin-bottom: 16px;
+    }
+
+    .radar-box {
+      width: 100%;
+      max-width: 185px;
+      margin: 0 auto;
+    }
+
+    .radar-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .stat-bars-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .stat-bar-row {
+      display: grid;
+      grid-template-columns: 42px 1fr 28px 30px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+
+    .stat-bar-row .name {
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .stat-bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--border) 70%, transparent);
+      overflow: hidden;
+    }
+
+    .stat-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 60%, #fff 10%), var(--accent));
+      transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stat-bar-row .num {
+      font-weight: 800;
+      text-align: right;
+    }
+
+    .stat-bar-row .mod {
+      font-size: 0.7rem;
+      color: var(--accent);
+      text-align: right;
+      font-weight: 700;
+    }
+
+    .rank-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .rank-strip strong {
+      color: var(--accent);
+    }
+
+    /* Card Sections */
+    .card-section {
+      margin-bottom: 14px;
+    }
+
+    .card-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .card-section-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card-section-label::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: color-mix(in srgb, var(--accent) 28%, transparent);
+    }
+
+    .card-chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .card-chip {
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      color: var(--text);
+    }
+
+    .card-chip.neutral {
+      background: var(--card-inner);
+      border-color: var(--border);
+      color: var(--text-muted);
+    }
+
+    .quote-box {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 0.9rem;
+      color: var(--text);
+      padding: 10px 14px;
+      border-left: 3px solid var(--accent);
+      background: var(--card-inner);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      line-height: 1.5;
+    }
+
+    .backstory-text {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      line-height: 1.65;
+      white-space: pre-wrap;
+    }
+
+    .card-footer-mark {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.7rem;
+      color: var(--text-dim);
+    }
+
+    /* Roll Animation */
+    .rolling {
+      animation: rollPop 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes rollPop {
+      0% { transform: scale(0.985); filter: brightness(1.18); }
+      45% { transform: scale(1.012); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+
+    .dice-spin {
+      animation: spin360 0.45s ease;
+    }
+
+    @keyframes spin360 {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--accent);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive */
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .preview-column {
+        position: static;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .workspace {
+        padding: 12px;
+        gap: 16px;
+      }
+      .topbar-inner {
+        padding: 10px 12px;
+      }
+      .field-grid, .field-grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .avatar-grid {
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+      }
+      .stats-visual-grid {
+        grid-template-columns: 1fr;
+      }
+      .card-header {
+        flex-direction: column;
+        text-align: center;
+      }
+      .identity-top {
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .meta-badges {
+        justify-content: center;
+      }
+      .card-name {
+        font-size: 1.45rem;
+      }
+      .tabs {
+        font-size: 0.78rem;
+      }
+      .tab-btn {
+        padding: 11px 4px;
+        font-size: 0.78rem;
+      }
+    }
+
+    /* Print Styling: Only the Character Sheet Card */
+    @media print {
+      @page {
+        margin: 12mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #181818 !important;
+      }
+      .topbar,
+      .editor-panel,
+      .preview-toolbar,
+      .toast,
+      .sheet-glow {
+        display: none !important;
+      }
+      .workspace {
+        display: block !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      .preview-column {
+        position: static !important;
+      }
+      .sheet-card {
+        background: #ffffff !important;
+        color: #1a1a1a !important;
+        box-shadow: none !important;
+        border: 2px solid var(--accent) !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        page-break-inside: avoid;
+      }
+      .stat-bar-track,
+      .vital-bar,
+      .card-chip,
+      .meta-badge,
+      .vital-box,
+      .stats-visual-grid,
+      .quote-box {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/>
+            <path d="M13 19l6-6"/>
+            <path d="M16 16l4 4"/>
+            <path d="M19 21l2-2"/>
+          </svg>
+        </div>
+        <div>
+          <h1>RPG 캐릭터 시트 생성기</h1>
+          <p>나만의 판타지 영웅을 빚고 기록하는 마도서</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-primary" id="btnRandomAll" title="모든 항목을 한 번에 랜덤 생성">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+          전체 랜덤 생성
+        </button>
+        <button type="button" class="btn" id="btnThemeToggle" title="양피지 라이트 / 마도서 다크 전환">
+          <span id="themeIcon">☀️</span>
+          <span id="themeLabel">라이트</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Column: Controls / Editor -->
+    <section class="editor-panel" aria-label="캐릭터 편집기">
+      <nav class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" role="tab" data-tab="identity" aria-selected="true">기본 정보</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="stats" aria-selected="false">스탯 · 능력치</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="story" aria-selected="false">스킬 · 배경</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="vault" aria-selected="false">
+          보관함 <span class="vault-count" id="vaultCount">0</span>
+        </button>
+      </nav>
+
+      <!-- TAB 1: Identity -->
+      <div class="tab-content active" id="tab-identity">
+        <div class="section-group">
+          <div class="section-title">정체성 설정</div>
+          <div class="field">
+            <label for="inputName">이름 / 닉네임</label>
+            <div class="input-row">
+              <input type="text" id="inputName" placeholder="예: 아린 베일" maxlength="32" />
+              <button type="button" class="btn btn-dice" id="btnRollName" title="랜덤 이름 뽑기">🎲 이름 뽑기</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="inputTitle">칭호 / 별명</label>
+            <div class="input-row">
+              <input type="text" id="inputTitle" placeholder="예: 새벽을 가르는 방랑자" maxlength="40" />
+              <button type="button" class="btn btn-dice" id="btnRollTitle" title="랜덤 칭호 뽑기">🎲 칭호</button>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="selectRace">종족</label>
+              <select id="selectRace"></select>
+            </div>
+            <div class="field">
+              <label for="selectClass">직업 / 클래스</label>
+              <select id="selectClass"></select>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="selectAlignment">성향</label>
+              <select id="selectAlignment"></select>
+            </div>
+            <div class="field">
+              <label for="inputLevel" style="justify-content:flex-start;">레벨 (Lv.&nbsp;<span id="levelValLabel">5</span>)</label>
+              <div class="input-row" style="align-items:center;">
+                <input type="range" id="rangeLevel" min="1" max="99" value="5" style="flex:1;" />
+                <input type="number" id="inputLevel" min="1" max="99" value="5" style="flex:0 0 68px; width:68px; text-align:center;" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-group">
+          <div class="section-title">
+            <span>생명력 (HP) · 마나 (MP)</span>
+            <label class="toggle-label">
+              <input type="checkbox" id="chkAutoVitals" checked />
+              레벨·스탯 자동 계산
+            </label>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="inputHpMax">HP (현재 / 최대)</label>
+              <div class="input-row">
+                <input type="number" id="inputHpCur" min="0" max="9999" aria-label="현재 HP" />
+                <span style="display:grid;place-items:center;color:var(--text-dim);">/</span>
+                <input type="number" id="inputHpMax" min="1" max="9999" aria-label="최대 HP" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="inputMpMax">MP (현재 / 최대)</label>
+              <div class="input-row">
+                <input type="number" id="inputMpCur" min="0" max="9999" aria-label="현재 MP" />
+                <span style="display:grid;place-items:center;color:var(--text-dim);">/</span>
+                <input type="number" id="inputMpMax" min="0" max="9999" aria-label="최대 MP" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-group">
+          <div class="section-title">상징 테마 색상</div>
+          <div class="color-picker-wrap" id="colorSwatches">
+            <label class="custom-color" title="직접 색상 선택">
+              <input type="color" id="inputColor" value="#d4a44d" />
+              <span id="colorHexLabel">#D4A44D</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="section-group">
+          <div class="section-title">아바타 / 문장 선택</div>
+          <div class="avatar-grid" id="avatarGrid"></div>
+          <div class="upload-row">
+            <input type="file" id="inputAvatarFile" accept="image/*" class="file-input-hidden" />
+            <button type="button" class="btn btn-sm" id="btnUploadAvatar">🖼️ 이미지 업로드</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnClearAvatar" style="display:none;">문장으로 돌아가기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Stats -->
+      <div class="tab-content" id="tab-stats">
+        <div class="stat-pool-bar">
+          <div class="pool-metrics">
+            <span>총 스탯 합계 <strong id="statTotal">72</strong> / <span id="statPoolLimit">72</span></span>
+            <span id="statRankLabel">등급 A</span>
+          </div>
+          <span class="pool-status" id="statPoolStatus">잔여 0pt</span>
+        </div>
+
+        <div class="input-row" style="margin-bottom: 14px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-dice" id="btnRollStatsBalanced" style="flex:1;">🎲 균형 굴림 (3d6)</button>
+          <button type="button" class="btn btn-dice" id="btnRollStatsClass" style="flex:1;">⚔️ 클래스 특화 굴림</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnResetStats">초기화</button>
+        </div>
+
+        <div class="stat-editor-list" id="statEditorList"></div>
+      </div>
+
+      <!-- TAB 3: Skills / Traits / Story -->
+      <div class="tab-content" id="tab-story">
+        <div class="section-group">
+          <div class="section-title">
+            <span>대표 스킬</span>
+            <button type="button" class="btn btn-dice btn-sm" id="btnFillSkills">🎲 랜덤 스킬 채우기</button>
+          </div>
+          <div class="input-row">
+            <input type="text" id="inputSkill" placeholder="스킬 이름 입력 후 Enter (예: 별빛 유성우)" maxlength="30" />
+            <button type="button" class="btn" id="btnAddSkill">추가</button>
+          </div>
+          <div class="chips-wrap" id="skillsEditorList"></div>
+        </div>
+
+        <div class="section-group">
+          <div class="section-title">
+            <span>장비 / 소지품</span>
+            <button type="button" class="btn btn-dice btn-sm" id="btnFillGear">🎲 랜덤 장비</button>
+          </div>
+          <div class="input-row">
+            <input type="text" id="inputGear" placeholder="장비 이름 입력 후 Enter (예: 흑요석 지팡이)" maxlength="30" />
+            <button type="button" class="btn" id="btnAddGear">추가</button>
+          </div>
+          <div class="chips-wrap" id="gearEditorList"></div>
+        </div>
+
+        <div class="section-group">
+          <div class="section-title">성격 키워드</div>
+          <div class="input-row">
+            <input type="text" id="inputTrait" placeholder="예: 냉철함, 호기심, 의리" maxlength="16" />
+            <button type="button" class="btn" id="btnAddTrait">추가</button>
+          </div>
+          <div class="chips-wrap" id="traitsEditorList"></div>
+          <div class="preset-chips" id="traitPresets"></div>
+        </div>
+
+        <div class="section-group">
+          <div class="section-title">
+            <span>한 줄 대사 · 배경 스토리</span>
+            <button type="button" class="btn btn-dice btn-sm" id="btnRandomStory">🎲 랜덤 설정 생성</button>
+          </div>
+          <div class="field">
+            <label for="inputQuote">한 줄 대사</label>
+            <input type="text" id="inputQuote" placeholder="캐릭터를 대표하는 명대사" maxlength="120" />
+          </div>
+          <div class="field">
+            <label for="inputBackstory">배경 스토리</label>
+            <textarea id="inputBackstory" placeholder="캐릭터의 출신, 목표, 과거의 비밀을 적어 보세요..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: Vault -->
+      <div class="tab-content" id="tab-vault">
+        <div class="section-group">
+          <div class="section-title">
+            <span>저장된 캐릭터 보관함</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveToVaultTab">💾 현재 캐릭터 저장</button>
+          </div>
+          <div class="vault-list" id="vaultList"></div>
+        </div>
+
+        <div class="section-group" style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-subtle);">
+          <div class="section-title">데이터 백업 / 불러오기</div>
+          <div class="input-row" style="flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="btnExportJsonVault">📤 JSON 내보내기</button>
+            <button type="button" class="btn btn-sm" id="btnImportJsonVault">📥 JSON 불러오기</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnNewCharacter">✨ 새 빈 캐릭터</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Live Character Sheet Card -->
+    <section class="preview-column" aria-label="캐릭터 시트 미리보기">
+      <div class="preview-toolbar">
+        <div class="preview-toolbar-group">
+          <button type="button" class="btn btn-sm btn-primary" id="btnSaveVault">💾 보관함 저장</button>
+          <button type="button" class="btn btn-sm" id="btnCopyText">📋 텍스트 복사</button>
+        </div>
+        <div class="preview-toolbar-group">
+          <button type="button" class="btn btn-sm" id="btnExportJson">JSON</button>
+          <button type="button" class="btn btn-sm" id="btnImportJson">불러오기</button>
+          <button type="button" class="btn btn-sm" id="btnPrint">🖨️ 인쇄 / PDF</button>
+        </div>
+      </div>
+
+      <input type="file" id="inputJsonFile" accept="application/json,.json" class="file-input-hidden" />
+
+      <article class="sheet-card" id="sheetCard">
+        <div class="sheet-glow" aria-hidden="true"></div>
+        <span class="corner corner-tl" aria-hidden="true"></span>
+        <span class="corner corner-tr" aria-hidden="true"></span>
+        <span class="corner corner-bl" aria-hidden="true"></span>
+        <span class="corner corner-br" aria-hidden="true"></span>
+
+        <!-- Card Header -->
+        <div class="card-header">
+          <div class="portrait-frame" id="cardPortrait"></div>
+          <div class="identity-block">
+            <div class="identity-top">
+              <div class="card-title-tag" id="cardTitle">칭호 없음</div>
+              <span class="level-badge" id="cardLevel">LV. 1</span>
+            </div>
+            <h2 class="card-name" id="cardName">이름 없는 영웅</h2>
+            <div class="meta-badges">
+              <span class="meta-badge" id="cardRace">인간</span>
+              <span class="meta-badge" id="cardClass">전사</span>
+              <span class="meta-badge" id="cardAlignment">중립 선</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vitals -->
+        <div class="vitals-grid">
+          <div class="vital-box">
+            <div class="vital-head">
+              <span style="color: var(--hp-color);">❤️ 생명력 (HP)</span>
+              <span class="val" id="cardHpText">100 / 100</span>
+            </div>
+            <div class="vital-bar">
+              <div class="vital-fill hp" id="cardHpBar" style="width: 100%;"></div>
+            </div>
+          </div>
+          <div class="vital-box">
+            <div class="vital-head">
+              <span style="color: var(--mp-color);">💧 마나 (MP)</span>
+              <span class="val" id="cardMpText">50 / 50</span>
+            </div>
+            <div class="vital-bar">
+              <div class="vital-fill mp" id="cardMpBar" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats Radar + Bars -->
+        <div class="stats-visual-grid">
+          <div class="radar-box">
+            <svg id="radarSvg" viewBox="0 0 220 220" role="img" aria-label="능력치 육각 레이더 차트"></svg>
+          </div>
+          <div>
+            <div class="stat-bars-list" id="cardStatBars"></div>
+            <div class="rank-strip">
+              <span>종합 능력치 <strong id="cardStatSum">72</strong></span>
+              <span>전투 등급 <strong id="cardRank">A</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Skills & Gear -->
+        <div class="card-section" id="cardSkillsSection">
+          <div class="card-section-label">대표 스킬</div>
+          <div class="card-chip-list" id="cardSkills"></div>
+        </div>
+
+        <div class="card-section" id="cardGearSection">
+          <div class="card-section-label">장비 · 소지품</div>
+          <div class="card-chip-list" id="cardGear"></div>
+        </div>
+
+        <div class="card-section" id="cardTraitsSection">
+          <div class="card-section-label">성격 키워드</div>
+          <div class="card-chip-list" id="cardTraits"></div>
+        </div>
+
+        <!-- Quote -->
+        <div class="card-section" id="cardQuoteSection">
+          <blockquote class="quote-box" id="cardQuote"></blockquote>
+        </div>
+
+        <!-- Backstory -->
+        <div class="card-section" id="cardBackstorySection">
+          <div class="card-section-label">배경 스토리</div>
+          <p class="backstory-text" id="cardBackstory"></p>
+        </div>
+
+        <div class="card-footer-mark">
+          <span>RPG 캐릭터 시트</span>
+          <span id="cardIdMark">SHEET #0001</span>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================
+         Data Catalogs (Korean Fantasy World)
+      ========================================= */
+      const STORAGE_KEY_VAULT = 'rpg_sheet_vault_v1';
+      const STORAGE_KEY_THEME = 'rpg_sheet_theme_v1';
+      const STAT_POOL_BASE = 72;
+
+      const STATS_META = [
+        { key: 'str', ko: '힘', en: 'STR' },
+        { key: 'dex', ko: '민첩', en: 'DEX' },
+        { key: 'int', ko: '지능', en: 'INT' },
+        { key: 'vit', ko: '체력', en: 'VIT' },
+        { key: 'wis', ko: '지혜', en: 'WIS' },
+        { key: 'cha', ko: '매력', en: 'CHA' }
+      ];
+
+      const RACES = [
+        '인간', '엘프', '드워프', '수인', '드래곤본',
+        '언데드', '마족', '정령', '천족', '하프엘프'
+      ];
+
+      const CLASSES = [
+        { name: '전사', hpBase: 110, hpLv: 16, mpBase: 30, mpLv: 4, primary: ['str', 'vit'], skills: ['대지 분쇄', '강철 의지', '방패 돌진', '회전 베기', '전장의 함성'], gear: ['대검 「서리송곳니」', '판금 갑옷', '문장 방패', '붉은 회복 물약'] },
+        { name: '마법사', hpBase: 70, hpLv: 9, mpBase: 120, mpLv: 18, primary: ['int', 'wis'], skills: ['별빛 유성우', '빙결의 사슬', '비전 방벽', '차원 도약', '마력 폭주'], gear: ['고대 참나무 지팡이', '별수놓은 로브', '마나 결정 반지', '봉인된 마도서'] },
+        { name: '궁수', hpBase: 85, hpLv: 12, mpBase: 60, mpLv: 8, primary: ['dex', 'wis'], skills: ['관통 화살', '바람걸음', '별비 사격', '매의 눈', '그림자 덫'], gear: ['달빛 장궁', '가죽 경갑', '깃털 화살통', '바람의 망토'] },
+        { name: '도적', hpBase: 80, hpLv: 11, mpBase: 55, mpLv: 7, primary: ['dex', 'cha'], skills: ['그림자 습격', '은신술', '독날 베기', '연막 투척', '자물쇠 해체'], gear: ['쌍단검 「밤까마귀」', '흑색 두건', '암기 파우치', '만능 열쇠 세트'] },
+        { name: '성직자', hpBase: 90, hpLv: 12, mpBase: 105, mpLv: 15, primary: ['wis', 'cha'], skills: ['성스러운 빛', '치유의 기도', '정화의 불꽃', '천상의 축복', '보호의 성역'], gear: ['태양의 성인', '백색 사제복', '성수 병', '기도의 묵주'] },
+        { name: '소환사', hpBase: 75, hpLv: 10, mpBase: 115, mpLv: 16, primary: ['int', 'cha'], skills: ['정령 계약', '환영 군단', '영혼 공명', '차원의 문', '수호수 소환'], gear: ['자수정 오브', '소환사의 인장', '정령석 목걸이', '기억의 양피지'] },
+        { name: '음유시인', hpBase: 82, hpLv: 11, mpBase: 90, mpLv: 13, primary: ['cha', 'dex'], skills: ['용기의 서곡', '자장가 선율', '불협화음', '영웅담 낭송', '매혹의 노래'], gear: ['황금 류트', '벨벳 여행복', '깃펜과 수첩', '은화 주머니'] },
+        { name: '연금술사', hpBase: 80, hpLv: 11, mpBase: 85, mpLv: 12, primary: ['int', 'dex'], skills: ['화염 플라스크', '만능 해독제', '호문쿨루스', '금속 변환', '산성 안개'], gear: ['연금술 가방', '유리 플라스크 벨트', '보호 고글', '현자의 조각'] },
+        { name: '성기사', hpBase: 115, hpLv: 15, mpBase: 70, mpLv: 10, primary: ['str', 'cha'], skills: ['신성 강타', '빛의 서약', '철벽의 수호', '심판의 창', '치유의 손길'], gear: ['성검 「새벽빛」', '백은 갑주', '서약의 방패', '여명의 휘장'] },
+        { name: '암살자', hpBase: 78, hpLv: 10, mpBase: 65, mpLv: 9, primary: ['dex', 'int'], skills: ['심장 꿰뚫기', '달빛 질주', '침묵의 표식', '환영 분신', '처형의 춤'], gear: ['흑요석 단검', '그림자 망토', '연막 구슬', '무음 장화'] }
+      ];
+
+      const ALIGNMENTS = [
+        '질서 선', '중립 선', '혼돈 선',
+        '질서 중립', '완전 중립', '혼돈 중립',
+        '질서 악', '중립 악', '혼돈 악'
+      ];
+
+      const COLOR_PRESETS = [
+        { name: '황금빛 서약', hex: '#d4a44d' },
+        { name: '비취 숲', hex: '#4fb085' },
+        { name: '별빛 청색', hex: '#5b9df9' },
+        { name: '자수정 마력', hex: '#a77bf3' },
+        { name: '진홍 불꽃', hex: '#e45c6a' },
+        { name: '호박색 모래', hex: '#e58e4c' },
+        { name: '청록 심연', hex: '#38b2ac' },
+        { name: '장미빛 새벽', hex: '#e07ca9' },
+        { name: '백은 서리', hex: '#94a3b8' },
+        { name: '청동 유물', hex: '#c08457' }
+      ];
+
+      const AVATARS = [
+        { id: 'sword', label: '검', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>' },
+        { id: 'staff', label: '지팡이', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20L15.5 9.5"/><circle cx="17.5" cy="7.5" r="3"/><path d="M17.5 2v1.5M22 7.5h-1.5M17.5 12v1M13 7.5h1"/></svg>' },
+        { id: 'bow', label: '활', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c5-1 11-4 14-14"/><path d="M4 4c3 3 7 7 16 16"/><path d="M20 4L4 20"/><path d="M15 4h5v5"/></svg>' },
+        { id: 'crown', label: '왕관', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18L5 7l4.5 4.5L12 5l2.5 6.5L19 7l2 11H3z"/><path d="M4 21h16"/></svg>' },
+        { id: 'crystal', label: '크리스탈', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 9 12 22 5 9 12 2"/><path d="M5 9h14M12 2v20"/></svg>' },
+        { id: 'moon', label: '초승달', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><path d="M16 5l.5 1.5L18 7l-1.5.5L16 9l-.5-1.5L14 7l1.5-.5L16 5z"/></svg>' },
+        { id: 'shield', label: '방패', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3z"/><path d="M12 7v11M8 11h8"/></svg>' },
+        { id: 'quill', label: '깃털펜', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c-5 0-9 3-11 8l-5 8 8-5c5-2 8-6 8-11z"/><path d="M4 20l9-9"/></svg>' },
+        { id: 'flame', label: '불꽃', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3.5 6 5.5 6 10a6 6 0 1 1-12 0c0-2.5 1.5-4.5 3-6-.2 2 1 3 1.5 3C10 7.5 10.5 5 12 3z"/></svg>' },
+        { id: 'book', label: '마도서', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 7l1.2 2.4 2.6.4-1.9 1.8.4 2.6L12 13l-2.3 1.2.4-2.6-1.9-1.8 2.6-.4L12 7z"/></svg>' }
+      ];
+
+      const NAME_FIRST = [
+        '아린', '레온', '세라', '카엘', '리안', '엘라', '가론', '루나', '테오', '유나',
+        '벨라', '시온', '다인', '미라', '카이', '노아', '이솔', '로한', '프레야', '에단',
+        '세린', '오린', '니카', '하율', '소라', '자이', '아델', '베르', '클라', '린'
+      ];
+
+      const NAME_LAST = [
+        '베일', '아이언하트', '실버문', '던브레이커', '윈드러너', '섀도우워커', '스타폴',
+        '애쉬본', '블랙우드', '크림슨', '썬더콜', '하트필드', '미스트', '벨로즈', '발키리',
+        '나이트폴', '레이븐', '솔라리스', '그레이브', '페더'
+      ];
+
+      const TITLES = [
+        '새벽을 가르는 방랑자', '잊혀진 탑의 기록자', '별빛을 꿰매는 자', '잿빛 숲의 파수꾼',
+        '서약의 마지막 기사', '바람과 춤추는 추적자', '달그림자를 걷는 이방인', '심연을 들여다보는 현자',
+        '황혼의 노래꾼', '부서진 왕관의 계승자', '불꽃을 품은 연금술사', '고요한 밤의 심판관',
+        '은하수를 건넌 나그네', '푸른 맹세의 수호자', '시간을 접는 마도사'
+      ];
+
+      const TRAIT_PRESETS = [
+        '냉철함', '호기심', '의리', '유쾌함', '신중함', '고집 셈',
+        '다정함', '승부욕', '자유분방', '명예로움', '완벽주의', '미스터리'
+      ];
+
+      const QUOTES = [
+        '어둠이 깊어질수록, 내가 든 등불의 의미는 선명해진다.',
+        '운명은 쓰여진 글귀가 아니라, 검끝으로 다시 쓰는 문장이다.',
+        '모든 길에는 끝이 있지만, 함께 걷는다면 두렵지 않아.',
+        '마법은 힘이 아니라 약속이다. 세상과 나누는 조용한 대화지.',
+        '오늘 내딛는 한 걸음이 내일의 전설이 된다면, 기꺼이 뛰어들겠어.',
+        '진실은 늘 가장 조용한 곳에 숨어 있곤 해.',
+        '피는 흘릴 수 있어도, 내가 지켜야 할 이름은 결코 더럽히지 않는다.',
+        '동전 앞면이면 출발, 뒷면이면… 뭐, 그래도 출발하지!'
+      ];
+
+      const BACKSTORY_TEMPLATES = [
+        '북부 산맥의 안개 낀 마을에서 태어난 {name}. 어린 시절 우연히 발견한 고대 유물을 계기로 {class}의 길에 들어섰다. 이제는 사라진 스승의 흔적을 쫓아 대륙 곳곳을 여행하며, 자신만의 정의를 찾아가고 있다.',
+        '왕립 아카데미에서 촉망받던 {race} 출신의 {class}. 그러나 금지된 서고의 문을 열었던 그날 밤 이후, 모든 기록에서 이름이 지워졌다. 지금은 “{title}”라는 이명으로 뒷세계와 변방을 오가며 진실을 파헤치고 있다.',
+        '전란의 시대에 가족을 지키기 위해 무기를 들었던 {name}. 수년간의 방랑 끝에 동료들과 새로운 서약을 맺었고, 지금은 다가오는 재앙의 징조를 막기 위해 가장 먼저 위험한 여정에 나선다.',
+        '평범한 여관의 견습생이었으나, 달빛이 붉게 물들던 날 갑자기 발현된 힘 때문에 삶이 송두리째 바뀌었다. 유쾌한 농담 뒤에 깊은 고민을 감춘 채, 자신의 힘의 기원을 찾아 모험 중이다.'
+      ];
+
+      /* =========================================
+         State & Default Seed
+      ========================================= */
+      function pick(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function uid() {
+        return 'ch_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function getClassMeta(className) {
+        return CLASSES.find(c => c.name === className) || CLASSES[0];
+      }
+
+      function calcVitals(className, level, vit, intStat) {
+        const cls = getClassMeta(className);
+        const lv = Math.max(1, Math.min(99, Number(level) || 1));
+        const hpMax = Math.round(cls.hpBase + (lv - 1) * cls.hpLv + vit * 4);
+        const mpMax = Math.round(cls.mpBase + (lv - 1) * cls.mpLv + intStat * 3);
+        return { hpMax, mpMax };
+      }
+
+      function createDefaultCharacter() {
+        const cls = '마법사';
+        const stats = { str: 8, dex: 12, int: 17, vit: 10, wis: 14, cha: 11 };
+        const vitals = calcVitals(cls, 7, stats.vit, stats.int);
+        return {
+          id: uid(),
+          name: '아린 베일',
+          title: '별빛을 꿰매는 자',
+          race: '엘프',
+          className: cls,
+          alignment: '혼돈 선',
+          level: 7,
+          autoVitals: true,
+          hpCur: vitals.hpMax,
+          hpMax: vitals.hpMax,
+          mpCur: vitals.mpMax,
+          mpMax: vitals.mpMax,
+          color: '#5b9df9',
+          avatarType: 'emblem',
+          avatarId: 'moon',
+          avatarDataUrl: '',
+          stats,
+          skills: ['별빛 유성우', '빙결의 사슬', '차원 도약'],
+          gear: ['고대 참나무 지팡이', '별수놓은 로브', '봉인된 마도서'],
+          traits: ['호기심', '냉철함', '자유분방'],
+          quote: '마법은 힘이 아니라 약속이다. 세상과 나누는 조용한 대화지.',
+          backstory: '왕립 아카데미에서 촉망받던 엘프 출신의 마법사. 금지된 서고의 문을 열었던 그날 밤 이후 모든 기록에서 이름이 지워졌다. 지금은 “별빛을 꿰매는 자”라는 이명으로 대륙 곳곳을 여행하며 진실을 파헤치고 있다.'
+        };
+      }
+
+      function createStarterVault() {
+        const c1 = createDefaultCharacter();
+        const vitals2 = calcVitals('전사', 9, 16, 8);
+        const c2 = {
+          id: 'ch_starter_garon',
+          name: '가론 아이언하트',
+          title: '서약의 마지막 기사',
+          race: '드워프',
+          className: '전사',
+          alignment: '질서 선',
+          level: 9,
+          autoVitals: true,
+          hpCur: vitals2.hpMax,
+          hpMax: vitals2.hpMax,
+          mpCur: vitals2.mpMax,
+          mpMax: vitals2.mpMax,
+          color: '#d4a44d',
+          avatarType: 'emblem',
+          avatarId: 'shield',
+          avatarDataUrl: '',
+          stats: { str: 17, dex: 9, int: 8, vit: 16, wis: 12, cha: 10 },
+          skills: ['대지 분쇄', '방패 돌진', '강철 의지'],
+          gear: ['대검 「서리송곳니」', '판금 갑옷', '문장 방패'],
+          traits: ['의리', '명예로움', '고집 셈'],
+          quote: '내 방패가 부서지기 전까지, 누구도 이 선을 넘을 수 없다.',
+          backstory: '꺼져가는 왕국의 성문을 홀로 지켰던 노장 드워프 전사. 부서진 문장을 가슴에 품은 채, 남은 전우들의 이름을 기리며 새로운 여정을 이어간다.'
+        };
+        return [c1, c2];
+      }
+
+      let state = createDefaultCharacter();
+      let vault = [];
+      let pendingDeleteId = null;
+
+      /* =========================================
+         LocalStorage Helpers (Sandbox-safe)
+      ========================================= */
+      function loadVault() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_VAULT);
+          if (!raw) {
+            vault = createStarterVault();
+            saveVaultStorage();
+          } else {
+            const parsed = JSON.parse(raw);
+            vault = Array.isArray(parsed) ? parsed : [];
+          }
+        } catch (err) {
+          vault = createStarterVault();
+        }
+      }
+
+      function saveVaultStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY_VAULT, JSON.stringify(vault));
+        } catch (err) {
+          showToast('브라우저 저장소 용량이 부족하거나 제한되었습니다.');
+        }
+      }
+
+      function loadTheme() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_THEME);
+          if (saved === 'light' || saved === 'dark') {
+            applyTheme(saved);
+          }
+        } catch (err) { /* ignore */ }
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        const icon = document.getElementById('themeIcon');
+        const label = document.getElementById('themeLabel');
+        if (theme === 'light') {
+          icon.textContent = '🌙';
+          label.textContent = '다크';
+        } else {
+          icon.textContent = '☀️';
+          label.textContent = '라이트';
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY_THEME, theme);
+        } catch (err) { /* ignore */ }
+      }
+
+      /* =========================================
+         Color Utilities
+      ========================================= */
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+        const num = parseInt(full, 16);
+        if (Number.isNaN(num)) return { r: 212, g: 164, b: 77 };
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+      }
+
+      function getContrastText(hex) {
+        const { r, g, b } = hexToRgb(hex);
+        const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return luminance > 0.6 ? '#18140d' : '#ffffff';
+      }
+
+      function applyAccentColor(hex) {
+        const safeHex = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#d4a44d';
+        const { r, g, b } = hexToRgb(safeHex);
+        const root = document.documentElement.style;
+        root.setProperty('--accent', safeHex);
+        root.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.16)`);
+        root.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.34)`);
+        root.setProperty('--accent-text', getContrastText(safeHex));
+      }
+
+      /* =========================================
+         Toast & Animations
+      ========================================= */
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      function triggerCardPop() {
+        const card = document.getElementById('sheetCard');
+        card.classList.remove('rolling');
+        void card.offsetWidth;
+        card.classList.add('rolling');
+      }
+
+      function spinButton(btn) {
+        if (!btn) return;
+        btn.classList.remove('dice-spin');
+        void btn.offsetWidth;
+        btn.classList.add('dice-spin');
+      }
+
+      /* =========================================
+         Pure Math / Formatting Helpers
+      ========================================= */
+      function statModifier(val) {
+        const mod = Math.floor((val - 10) / 2);
+        return mod >= 0 ? `+${mod}` : `${mod}`;
+      }
+
+      function calcRank(sum) {
+        if (sum >= 90) return 'EX';
+        if (sum >= 82) return 'S';
+        if (sum >= 72) return 'A';
+        if (sum >= 62) return 'B';
+        if (sum >= 52) return 'C';
+        return 'D';
+      }
+
+      function roll3d6() {
+        return (1 + Math.floor(Math.random() * 6)) +
+               (1 + Math.floor(Math.random() * 6)) +
+               (1 + Math.floor(Math.random() * 6));
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      /* =========================================
+         Build Static Controls Once
+      ========================================= */
+      function initControls() {
+        const raceSel = document.getElementById('selectRace');
+        raceSel.innerHTML = RACES.map(r => `<option value="${r}">${r}</option>`).join('');
+
+        const classSel = document.getElementById('selectClass');
+        classSel.innerHTML = CLASSES.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+
+        const alignSel = document.getElementById('selectAlignment');
+        alignSel.innerHTML = ALIGNMENTS.map(a => `<option value="${a}">${a}</option>`).join('');
+
+        // Color swatches
+        const swatchWrap = document.getElementById('colorSwatches');
+        const customLabel = swatchWrap.querySelector('.custom-color');
+        COLOR_PRESETS.forEach(p => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'swatch';
+          btn.style.backgroundColor = p.hex;
+          btn.dataset.color = p.hex;
+          btn.title = `${p.name} (${p.hex})`;
+          btn.setAttribute('aria-label', p.name);
+          btn.addEventListener('click', () => {
+            state.color = p.hex;
+            renderAll();
+          });
+          swatchWrap.insertBefore(btn, customLabel);
+        });
+
+        // Avatars
+        const avatarGrid = document.getElementById('avatarGrid');
+        avatarGrid.innerHTML = AVATARS.map(a => `
+          <button type="button" class="avatar-opt" data-avatar="${a.id}" title="${a.label}">
+            ${a.svg}
+            <span>${a.label}</span>
+          </button>
+        `).join('');
+        avatarGrid.querySelectorAll('.avatar-opt').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.avatarType = 'emblem';
+            state.avatarId = btn.dataset.avatar;
+            renderAll();
+          });
+        });
+
+        // Stat editor rows
+        const statList = document.getElementById('statEditorList');
+        statList.innerHTML = STATS_META.map(s => `
+          <div class="stat-editor-row" data-stat="${s.key}">
+            <div class="stat-label-box">
+              <span class="ko">${s.ko}</span>
+              <span class="en">${s.en}</span>
+            </div>
+            <input type="range" min="3" max="20" value="10" data-stat-range="${s.key}" aria-label="${s.ko} 슬라이더" />
+            <div class="stat-stepper">
+              <button type="button" data-stat-dec="${s.key}" aria-label="${s.ko} 감소">−</button>
+              <span class="stat-val-badge" data-stat-val="${s.key}">10</span>
+              <button type="button" data-stat-inc="${s.key}" aria-label="${s.ko} 증가">+</button>
+              <span class="stat-mod" data-stat-mod="${s.key}">+0</span>
+            </div>
+          </div>
+        `).join('');
+
+        statList.querySelectorAll('[data-stat-range]').forEach(el => {
+          el.addEventListener('input', () => {
+            const key = el.dataset.statRange;
+            state.stats[key] = Number(el.value);
+            syncAutoVitals();
+            renderAll();
+          });
+        });
+        statList.querySelectorAll('[data-stat-dec]').forEach(el => {
+          el.addEventListener('click', () => {
+            const key = el.dataset.statDec;
+            if (state.stats[key] > 3) {
+              state.stats[key]--;
+              syncAutoVitals();
+              renderAll();
+            }
+          });
+        });
+        statList.querySelectorAll('[data-stat-inc]').forEach(el => {
+          el.addEventListener('click', () => {
+            const key = el.dataset.statInc;
+            if (state.stats[key] < 20) {
+              state.stats[key]++;
+              syncAutoVitals();
+              renderAll();
+            }
+          });
+        });
+
+        // Trait quick presets
+        const presetWrap = document.getElementById('traitPresets');
+        presetWrap.innerHTML = TRAIT_PRESETS.map(t => `<button type="button" class="preset-chip" data-trait="${t}">${t}</button>`).join('');
+        presetWrap.querySelectorAll('.preset-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const t = btn.dataset.trait;
+            const idx = state.traits.indexOf(t);
+            if (idx >= 0) {
+              state.traits.splice(idx, 1);
+            } else if (state.traits.length < 8) {
+              state.traits.push(t);
+            }
+            renderAll();
+          });
+        });
+      }
+
+      function syncAutoVitals() {
+        if (!state.autoVitals) return;
+        const { hpMax, mpMax } = calcVitals(state.className, state.level, state.stats.vit, state.stats.int);
+        state.hpMax = hpMax;
+        state.hpCur = hpMax;
+        state.mpMax = mpMax;
+        state.mpCur = mpMax;
+      }
+
+      /* =========================================
+         Render SVG Radar Chart (Pure SVG)
+      ========================================= */
+      function renderRadarChart() {
+        const svg = document.getElementById('radarSvg');
+        const cx = 110;
+        const cy = 110;
+        const radius = 70;
+        const maxVal = 20;
+        const count = STATS_META.length;
+
+        const pointAt = (i, r) => {
+          const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+          return {
+            x: cx + r * Math.cos(angle),
+            y: cy + r * Math.sin(angle)
+          };
+        };
+
+        let html = '';
+
+        // Concentric hex grids
+        [0.25, 0.5, 0.75, 1].forEach(level => {
+          const pts = STATS_META.map((_, i) => {
+            const p = pointAt(i, radius * level);
+            return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+          }).join(' ');
+          html += `<polygon points="${pts}" fill="none" stroke="currentColor" stroke-opacity="${level === 1 ? 0.28 : 0.14}" stroke-width="${level === 1 ? 1.3 : 1}"/>`;
+        });
+
+        // Axis spokes & labels
+        STATS_META.forEach((s, i) => {
+          const outer = pointAt(i, radius);
+          const lbl = pointAt(i, radius + 21);
+          html += `<line x1="${cx}" y1="${cy}" x2="${outer.x.toFixed(1)}" y2="${outer.y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.18" stroke-width="1"/>`;
+          html += `<text x="${lbl.x.toFixed(1)}" y="${lbl.y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="700" fill="currentColor" fill-opacity="0.82">${s.en}</text>`;
+        });
+
+        // Stat polygon
+        const polyPts = STATS_META.map((s, i) => {
+          const val = Math.max(0, Math.min(maxVal, state.stats[s.key] || 0));
+          const p = pointAt(i, (val / maxVal) * radius);
+          return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+        }).join(' ');
+
+        html += `<polygon points="${polyPts}" fill="var(--accent)" fill-opacity="0.26" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>`;
+
+        // Vertex dots
+        STATS_META.forEach((s, i) => {
+          const val = Math.max(0, Math.min(maxVal, state.stats[s.key] || 0));
+          const p = pointAt(i, (val / maxVal) * radius);
+          html += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.6" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.3"/>`;
+        });
+
+        svg.innerHTML = html;
+      }
+
+      /* =========================================
+         Render Editor + Live Card + Vault
+      ========================================= */
+      function renderAll() {
+        applyAccentColor(state.color);
+
+        // Identity inputs
+        setInputValue('inputName', state.name);
+        setInputValue('inputTitle', state.title);
+        document.getElementById('selectRace').value = state.race;
+        document.getElementById('selectClass').value = state.className;
+        document.getElementById('selectAlignment').value = state.alignment;
+        document.getElementById('rangeLevel').value = state.level;
+        setInputValue('inputLevel', state.level);
+        document.getElementById('levelValLabel').textContent = state.level;
+
+        // Vitals
+        document.getElementById('chkAutoVitals').checked = state.autoVitals;
+        setInputValue('inputHpCur', state.hpCur);
+        setInputValue('inputHpMax', state.hpMax);
+        setInputValue('inputMpCur', state.mpCur);
+        setInputValue('inputMpMax', state.mpMax);
+        ['inputHpMax', 'inputMpMax'].forEach(id => {
+          document.getElementById(id).disabled = state.autoVitals;
+        });
+
+        // Color swatches
+        document.getElementById('inputColor').value = state.color;
+        document.getElementById('colorHexLabel').textContent = state.color.toUpperCase();
+        document.querySelectorAll('.swatch').forEach(sw => {
+          sw.classList.toggle('active', sw.dataset.color.toLowerCase() === state.color.toLowerCase());
+        });
+
+        // Avatars
+        document.querySelectorAll('.avatar-opt').forEach(btn => {
+          btn.classList.toggle('active', state.avatarType === 'emblem' && btn.dataset.avatar === state.avatarId);
+        });
+        document.getElementById('btnClearAvatar').style.display = state.avatarType === 'image' && state.avatarDataUrl ? 'inline-flex' : 'none';
+
+        // Stats editor
+        let statSum = 0;
+        STATS_META.forEach(s => {
+          const val = Number(state.stats[s.key]) || 0;
+          statSum += val;
+          document.querySelector(`[data-stat-range="${s.key}"]`).value = val;
+          document.querySelector(`[data-stat-val="${s.key}"]`).textContent = val;
+          document.querySelector(`[data-stat-mod="${s.key}"]`).textContent = statModifier(val);
+        });
+        const remaining = STAT_POOL_BASE - statSum;
+        document.getElementById('statTotal').textContent = statSum;
+        document.getElementById('statPoolLimit').textContent = STAT_POOL_BASE;
+        const rank = calcRank(statSum);
+        document.getElementById('statRankLabel').textContent = `등급 ${rank}`;
+        const statusEl = document.getElementById('statPoolStatus');
+        if (remaining > 0) {
+          statusEl.textContent = `잔여 ${remaining}pt`;
+          statusEl.classList.remove('over');
+        } else if (remaining === 0) {
+          statusEl.textContent = '배분 완료';
+          statusEl.classList.remove('over');
+        } else {
+          statusEl.textContent = `${Math.abs(remaining)}pt 초과`;
+          statusEl.classList.add('over');
+        }
+
+        // Story / Tags editor
+        renderEditableChips('skillsEditorList', state.skills, 'accent', idx => {
+          state.skills.splice(idx, 1);
+          renderAll();
+        });
+        renderEditableChips('gearEditorList', state.gear, '', idx => {
+          state.gear.splice(idx, 1);
+          renderAll();
+        });
+        renderEditableChips('traitsEditorList', state.traits, 'accent', idx => {
+          state.traits.splice(idx, 1);
+          renderAll();
+        });
+        document.querySelectorAll('.preset-chip').forEach(btn => {
+          btn.classList.toggle('selected', state.traits.includes(btn.dataset.trait));
+        });
+        setInputValue('inputQuote', state.quote);
+        setInputValue('inputBackstory', state.backstory);
+
+        // Live Card Render
+        renderCard(statSum, rank);
+        renderVault();
+      }
+
+      function setInputValue(id, value) {
+        const el = document.getElementById(id);
+        if (document.activeElement !== el) {
+          el.value = value;
+        }
+      }
+
+      function renderEditableChips(containerId, items, extraClass, onRemove) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = items.map((text, idx) => `
+          <span class="tag-chip ${extraClass}">
+            ${escapeHtml(text)}
+            <button type="button" data-remove="${idx}" aria-label="${escapeHtml(text)} 삭제">×</button>
+          </span>
+        `).join('');
+        container.querySelectorAll('button[data-remove]').forEach(btn => {
+          btn.addEventListener('click', () => onRemove(Number(btn.dataset.remove)));
+        });
+      }
+
+      function renderPortraitHtml(c) {
+        if (c.avatarType === 'image' && c.avatarDataUrl) {
+          return `<img src="${c.avatarDataUrl}" alt="${escapeHtml(c.name)} 초상화" />`;
+        }
+        const av = AVATARS.find(a => a.id === c.avatarId) || AVATARS[0];
+        return av.svg;
+      }
+
+      function renderCard(statSum, rank) {
+        document.getElementById('cardPortrait').innerHTML = renderPortraitHtml(state);
+        document.getElementById('cardTitle').textContent = state.title.trim() || '칭호 없는 여행자';
+        document.getElementById('cardLevel').textContent = `LV. ${state.level}`;
+        document.getElementById('cardName').textContent = state.name.trim() || '이름 없는 영웅';
+        document.getElementById('cardRace').textContent = state.race;
+        document.getElementById('cardClass').textContent = state.className;
+        document.getElementById('cardAlignment').textContent = state.alignment;
+
+        const hpMax = Math.max(1, Number(state.hpMax) || 1);
+        const hpCur = Math.max(0, Math.min(hpMax, Number(state.hpCur) || 0));
+        const hpPct = Math.round((hpCur / hpMax) * 100);
+        document.getElementById('cardHpText').textContent = `${hpCur} / ${hpMax}`;
+        document.getElementById('cardHpBar').style.width = `${hpPct}%`;
+
+        const mpMax = Math.max(0, Number(state.mpMax) || 0);
+        const mpCur = Math.max(0, Math.min(mpMax, Number(state.mpCur) || 0));
+        const mpPct = mpMax === 0 ? 0 : Math.round((mpCur / mpMax) * 100);
+        document.getElementById('cardMpText').textContent = `${mpCur} / ${mpMax}`;
+        document.getElementById('cardMpBar').style.width = `${mpPct}%`;
+
+        // Radar & Stat Bars
+        renderRadarChart();
+        const barList = document.getElementById('cardStatBars');
+        barList.innerHTML = STATS_META.map(s => {
+          const val = Number(state.stats[s.key]) || 0;
+          const pct = Math.min(100, Math.round((val / 20) * 100));
+          return `
+            <div class="stat-bar-row">
+              <span class="name">${s.ko}</span>
+              <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${pct}%"></div></div>
+              <span class="num">${val}</span>
+              <span class="mod">${statModifier(val)}</span>
+            </div>
+          `;
+        }).join('');
+        document.getElementById('cardStatSum').textContent = statSum;
+        document.getElementById('cardRank').textContent = rank;
+
+        // Skills / Gear / Traits visibility
+        toggleCardSection('cardSkillsSection', 'cardSkills', state.skills, 'card-chip');
+        toggleCardSection('cardGearSection', 'cardGear', state.gear, 'card-chip neutral');
+        toggleCardSection('cardTraitsSection', 'cardTraits', state.traits, 'card-chip neutral');
+
+        const quoteSec = document.getElementById('cardQuoteSection');
+        if (state.quote.trim()) {
+          quoteSec.style.display = 'block';
+          document.getElementById('cardQuote').textContent = `“${state.quote.trim()}”`;
+        } else {
+          quoteSec.style.display = 'none';
+        }
+
+        const storySec = document.getElementById('cardBackstorySection');
+        if (state.backstory.trim()) {
+          storySec.style.display = 'block';
+          document.getElementById('cardBackstory').textContent = state.backstory.trim();
+        } else {
+          storySec.style.display = 'none';
+        }
+
+        document.getElementById('cardIdMark').textContent = `SHEET #${state.id.slice(-4).toUpperCase()}`;
+      }
+
+      function toggleCardSection(sectionId, listId, items, chipClass) {
+        const sec = document.getElementById(sectionId);
+        const list = document.getElementById(listId);
+        if (!items.length) {
+          sec.style.display = 'none';
+          return;
+        }
+        sec.style.display = 'block';
+        list.innerHTML = items.map(item => `<span class="${chipClass}">${escapeHtml(item)}</span>`).join('');
+      }
+
+      function renderVault() {
+        document.getElementById('vaultCount').textContent = vault.length;
+        const list = document.getElementById('vaultList');
+        if (!vault.length) {
+          list.innerHTML = '<div class="empty-vault">저장된 캐릭터가 없습니다.<br/>상단의 <strong>보관함 저장</strong> 버튼을 눌러 현재 영웅을 기록해 보세요.</div>';
+          return;
+        }
+
+        list.innerHTML = vault.map(c => {
+          const isCurrent = c.id === state.id;
+          const isConfirm = pendingDeleteId === c.id;
+          return `
+            <div class="vault-item ${isCurrent ? 'active' : ''}">
+              <div class="vault-item-info">
+                <div class="vault-avatar" style="border-color:${escapeHtml(c.color || '#d4a44d')}; color:${escapeHtml(c.color || '#d4a44d')};">
+                  ${renderPortraitHtml(c)}
+                </div>
+                <div class="vault-meta">
+                  <strong>${escapeHtml(c.name || '이름 없는 영웅')}</strong>
+                  <span>Lv.${c.level} · ${escapeHtml(c.race)} ${escapeHtml(c.className)}</span>
+                </div>
+              </div>
+              <div class="vault-actions">
+                <button type="button" class="btn btn-sm" data-vault-load="${escapeHtml(c.id)}">불러오기</button>
+                <button type="button" class="btn btn-sm btn-danger" data-vault-del="${escapeHtml(c.id)}">
+                  ${isConfirm ? '정말 삭제?' : '삭제'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        list.querySelectorAll('[data-vault-load]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const target = vault.find(c => c.id === btn.dataset.vaultLoad);
+            if (!target) return;
+            state = JSON.parse(JSON.stringify(target));
+            pendingDeleteId = null;
+            renderAll();
+            triggerCardPop();
+            showToast(`「${state.name}」 시트를 불러왔습니다.`);
+          });
+        });
+
+        list.querySelectorAll('[data-vault-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.vaultDel;
+            if (pendingDeleteId !== id) {
+              pendingDeleteId = id;
+              renderVault();
+              setTimeout(() => {
+                if (pendingDeleteId === id) {
+                  pendingDeleteId = null;
+                  renderVault();
+                }
+              }, 3500);
+              return;
+            }
+            const idx = vault.findIndex(c => c.id === id);
+            if (idx >= 0) {
+              const removedName = vault[idx].name;
+              vault.splice(idx, 1);
+              saveVaultStorage();
+              pendingDeleteId = null;
+              renderVault();
+              showToast(`「${removedName}」 캐릭터를 삭제했습니다.`);
+            }
+          });
+        });
+      }
+
+      /* =========================================
+         Generators (Dice Actions)
+      ========================================= */
+      function rollName() {
+        state.name = `${pick(NAME_FIRST)} ${pick(NAME_LAST)}`;
+        renderAll();
+        triggerCardPop();
+      }
+
+      function rollTitle() {
+        state.title = pick(TITLES);
+        renderAll();
+        triggerCardPop();
+      }
+
+      function rollBalancedStats() {
+        STATS_META.forEach(s => {
+          state.stats[s.key] = Math.max(6, Math.min(18, roll3d6()));
+        });
+        syncAutoVitals();
+        renderAll();
+        triggerCardPop();
+        showToast('균형 스탯(3d6)을 굴렸습니다!');
+      }
+
+      function rollClassStats() {
+        const cls = getClassMeta(state.className);
+        STATS_META.forEach(s => {
+          if (cls.primary.includes(s.key)) {
+            state.stats[s.key] = 14 + Math.floor(Math.random() * 5); // 14~18
+          } else {
+            state.stats[s.key] = 7 + Math.floor(Math.random() * 7);  // 7~13
+          }
+        });
+        syncAutoVitals();
+        renderAll();
+        triggerCardPop();
+        showToast(`${cls.name} 특화 스탯을 배분했습니다!`);
+      }
+
+      function fillClassSkills(quiet) {
+        const cls = getClassMeta(state.className);
+        const pool = [...cls.skills].sort(() => Math.random() - 0.5);
+        state.skills = pool.slice(0, 3);
+        if (!quiet) {
+          renderAll();
+          showToast(`${cls.name} 추천 스킬을 채웠습니다.`);
+        }
+      }
+
+      function fillClassGear(quiet) {
+        const cls = getClassMeta(state.className);
+        const pool = [...cls.gear].sort(() => Math.random() - 0.5);
+        state.gear = pool.slice(0, 3);
+        if (!quiet) {
+          renderAll();
+          showToast(`${cls.name} 추천 장비를 채웠습니다.`);
+        }
+      }
+
+      function fillRandomStory(quiet) {
+        const shuffledTraits = [...TRAIT_PRESETS].sort(() => Math.random() - 0.5);
+        state.traits = shuffledTraits.slice(0, 3);
+        state.quote = pick(QUOTES);
+        const tpl = pick(BACKSTORY_TEMPLATES);
+        state.backstory = tpl
+          .replace(/\{name\}/g, state.name || '이름 없는 영웅')
+          .replace(/\{race\}/g, state.race)
+          .replace(/\{class\}/g, state.className)
+          .replace(/\{title\}/g, state.title || '방랑자');
+        if (!quiet) {
+          renderAll();
+          showToast('랜덤 성격 · 대사 · 스토리를 생성했습니다.');
+        }
+      }
+
+      function rollEverything() {
+        state.id = uid();
+        state.name = `${pick(NAME_FIRST)} ${pick(NAME_LAST)}`;
+        state.title = pick(TITLES);
+        state.race = pick(RACES);
+        const cls = pick(CLASSES);
+        state.className = cls.name;
+        state.alignment = pick(ALIGNMENTS);
+        state.level = 1 + Math.floor(Math.random() * 20);
+        state.autoVitals = true;
+        state.color = pick(COLOR_PRESETS).hex;
+        state.avatarType = 'emblem';
+        state.avatarId = pick(AVATARS).id;
+        state.avatarDataUrl = '';
+        STATS_META.forEach(s => {
+          state.stats[s.key] = cls.primary.includes(s.key)
+            ? 14 + Math.floor(Math.random() * 5)
+            : 7 + Math.floor(Math.random() * 7);
+        });
+        syncAutoVitals();
+        fillClassSkills(true);
+        fillClassGear(true);
+        fillRandomStory(true);
+        renderAll();
+        triggerCardPop();
+        showToast(`새 영웅 「${state.name}」이(가) 탄생했습니다!`);
+      }
+
+      /* =========================================
+         Actions: Save / Copy / Export / Import
+      ========================================= */
+      function saveCurrentToVault() {
+        const copy = JSON.parse(JSON.stringify(state));
+        const idx = vault.findIndex(c => c.id === copy.id);
+        if (idx >= 0) {
+          vault[idx] = copy;
+          showToast(`「${copy.name}」 정보를 업데이트했습니다.`);
+        } else {
+          vault.unshift(copy);
+          showToast(`「${copy.name}」 캐릭터를 보관함에 저장했습니다.`);
+        }
+        saveVaultStorage();
+        renderVault();
+      }
+
+      function buildMarkdownSheet() {
+        const sum = STATS_META.reduce((acc, s) => acc + (Number(state.stats[s.key]) || 0), 0);
+        const lines = [
+          `# ${state.name || '이름 없는 영웅'} (${state.title || '칭호 없음'})`,
+          `- **종족 / 직업**: ${state.race} / ${state.className}`,
+          `- **성향 / 레벨**: ${state.alignment} / Lv. ${state.level}`,
+          `- **HP / MP**: ${state.hpCur}/${state.hpMax} | ${state.mpCur}/${state.mpMax}`,
+          `- **능력치 (합계 ${sum}, 등급 ${calcRank(sum)})**:`,
+          `  ` + STATS_META.map(s => `${s.ko}(${s.en}) ${state.stats[s.key]}(${statModifier(state.stats[s.key])})`).join(' · ')
+        ];
+        if (state.skills.length) lines.push(`- **대표 스킬**: ${state.skills.join(', ')}`);
+        if (state.gear.length) lines.push(`- **장비 / 소지품**: ${state.gear.join(', ')}`);
+        if (state.traits.length) lines.push(`- **성격 키워드**: ${state.traits.join(', ')}`);
+        if (state.quote.trim()) lines.push(`\n> “${state.quote.trim()}”`);
+        if (state.backstory.trim()) lines.push(`\n### 배경 스토리\n${state.backstory.trim()}`);
+        return lines.join('\n');
+      }
+
+      function copySheetText() {
+        const text = buildMarkdownSheet();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('캐릭터 시트 텍스트가 복사되었습니다!');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('캐릭터 시트 텍스트가 복사되었습니다!');
+        } catch (err) {
+          showToast('복사에 실패했습니다. 다시 시도해 주세요.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function exportJson() {
+        const filename = `${(state.name || 'character').replace(/[^\w가-힣-]+/g, '_')}_sheet.json`;
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('JSON 파일을 내보냈습니다.');
+      }
+
+      function handleJsonImport(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result));
+            if (!data || typeof data !== 'object' || !data.stats) {
+              throw new Error('Invalid format');
+            }
+            state = {
+              ...createDefaultCharacter(),
+              ...data,
+              id: data.id || uid(),
+              stats: { ...createDefaultCharacter().stats, ...data.stats },
+              skills: Array.isArray(data.skills) ? data.skills : [],
+              gear: Array.isArray(data.gear) ? data.gear : [],
+              traits: Array.isArray(data.traits) ? data.traits : []
+            };
+            renderAll();
+            triggerCardPop();
+            showToast(`「${state.name}」 JSON을 불러왔습니다.`);
+          } catch (err) {
+            showToast('올바른 캐릭터 시트 JSON 파일이 아닙니다.');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      /* =========================================
+         Wire Events
+      ========================================= */
+      function bindEvents() {
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const target = btn.dataset.tab;
+            document.querySelectorAll('.tab-btn').forEach(b => {
+              b.classList.toggle('active', b === btn);
+              b.setAttribute('aria-selected', String(b === btn));
+            });
+            document.querySelectorAll('.tab-content').forEach(panel => {
+              panel.classList.toggle('active', panel.id === `tab-${target}`);
+            });
+          });
+        });
+
+        // Header actions
+        document.getElementById('btnRandomAll').addEventListener('click', e => {
+          spinButton(e.currentTarget.querySelector('svg'));
+          rollEverything();
+        });
+        document.getElementById('btnThemeToggle').addEventListener('click', () => {
+          const cur = document.documentElement.getAttribute('data-theme');
+          applyTheme(cur === 'dark' ? 'light' : 'dark');
+        });
+
+        // Identity bindings
+        document.getElementById('inputName').addEventListener('input', e => { state.name = e.target.value; renderCard(getStatSum(), calcRank(getStatSum())); });
+        document.getElementById('inputTitle').addEventListener('input', e => { state.title = e.target.value; renderCard(getStatSum(), calcRank(getStatSum())); });
+        document.getElementById('btnRollName').addEventListener('click', rollName);
+        document.getElementById('btnRollTitle').addEventListener('click', rollTitle);
+
+        document.getElementById('selectRace').addEventListener('change', e => { state.race = e.target.value; renderAll(); });
+        document.getElementById('selectClass').addEventListener('change', e => { state.className = e.target.value; syncAutoVitals(); renderAll(); });
+        document.getElementById('selectAlignment').addEventListener('change', e => { state.alignment = e.target.value; renderAll(); });
+
+        const updateLevel = val => {
+          const lv = Math.max(1, Math.min(99, Number(val) || 1));
+          state.level = lv;
+          syncAutoVitals();
+          renderAll();
+        };
+        document.getElementById('rangeLevel').addEventListener('input', e => updateLevel(e.target.value));
+        document.getElementById('inputLevel').addEventListener('input', e => updateLevel(e.target.value));
+
+        // Vitals
+        document.getElementById('chkAutoVitals').addEventListener('change', e => {
+          state.autoVitals = e.target.checked;
+          if (state.autoVitals) syncAutoVitals();
+          renderAll();
+        });
+        document.getElementById('inputHpCur').addEventListener('input', e => { state.hpCur = Number(e.target.value) || 0; renderCard(getStatSum(), calcRank(getStatSum())); });
+        document.getElementById('inputHpMax').addEventListener('input', e => { state.hpMax = Math.max(1, Number(e.target.value) || 1); renderCard(getStatSum(), calcRank(getStatSum())); });
+        document.getElementById('inputMpCur').addEventListener('input', e => { state.mpCur = Number(e.target.value) || 0; renderCard(getStatSum(), calcRank(getStatSum())); });
+        document.getElementById('inputMpMax').addEventListener('input', e => { state.mpMax = Math.max(0, Number(e.target.value) || 0); renderCard(getStatSum(), calcRank(getStatSum())); });
+
+        // Custom color
+        document.getElementById('inputColor').addEventListener('input', e => {
+          state.color = e.target.value;
+          applyAccentColor(state.color);
+          document.getElementById('colorHexLabel').textContent = state.color.toUpperCase();
+          document.querySelectorAll('.swatch').forEach(sw => {
+            sw.classList.toggle('active', sw.dataset.color.toLowerCase() === state.color.toLowerCase());
+          });
+        });
+
+        // Avatar upload
+        document.getElementById('btnUploadAvatar').addEventListener('click', () => {
+          document.getElementById('inputAvatarFile').click();
+        });
+        document.getElementById('inputAvatarFile').addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          if (!file.type.startsWith('image/')) {
+            showToast('이미지 파일만 업로드할 수 있습니다.');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            state.avatarType = 'image';
+            state.avatarDataUrl = String(reader.result);
+            renderAll();
+            showToast('아바타 이미지를 적용했습니다.');
+          };
+          reader.readAsDataURL(file);
+          e.target.value = '';
+        });
+        document.getElementById('btnClearAvatar').addEventListener('click', () => {
+          state.avatarType = 'emblem';
+          state.avatarDataUrl = '';
+          renderAll();
+        });
+
+        // Stats actions
+        document.getElementById('btnRollStatsBalanced').addEventListener('click', rollBalancedStats);
+        document.getElementById('btnRollStatsClass').addEventListener('click', rollClassStats);
+        document.getElementById('btnResetStats').addEventListener('click', () => {
+          STATS_META.forEach(s => { state.stats[s.key] = 12; });
+          syncAutoVitals();
+          renderAll();
+          showToast('모든 스탯을 12로 초기화했습니다.');
+        });
+
+        // Tag add helpers
+        const bindTagAdder = (inputId, btnId, arrKey, maxLen) => {
+          const input = document.getElementById(inputId);
+          const add = () => {
+            const val = input.value.trim();
+            if (!val) return;
+            if (state[arrKey].length >= maxLen) {
+              showToast(`최대 ${maxLen}개까지 추가할 수 있습니다.`);
+              return;
+            }
+            if (!state[arrKey].includes(val)) {
+              state[arrKey].push(val);
+            }
+            input.value = '';
+            renderAll();
+          };
+          document.getElementById(btnId).addEventListener('click', add);
+          input.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              add();
+            }
+          });
+        };
+        bindTagAdder('inputSkill', 'btnAddSkill', 'skills', 10);
+        bindTagAdder('inputGear', 'btnAddGear', 'gear', 10);
+        bindTagAdder('inputTrait', 'btnAddTrait', 'traits', 8);
+
+        document.getElementById('btnFillSkills').addEventListener('click', () => fillClassSkills(false));
+        document.getElementById('btnFillGear').addEventListener('click', () => fillClassGear(false));
+        document.getElementById('btnRandomStory').addEventListener('click', () => fillRandomStory(false));
+
+        document.getElementById('inputQuote').addEventListener('input', e => { state.quote = e.target.value; renderCard(getStatSum(), calcRank(getStatSum())); });
+        document.getElementById('inputBackstory').addEventListener('input', e => { state.backstory = e.target.value; renderCard(getStatSum(), calcRank(getStatSum())); });
+
+        // Card & Vault actions
+        document.getElementById('btnSaveVault').addEventListener('click', saveCurrentToVault);
+        document.getElementById('btnSaveToVaultTab').addEventListener('click', saveCurrentToVault);
+        document.getElementById('btnCopyText').addEventListener('click', copySheetText);
+        document.getElementById('btnExportJson').addEventListener('click', exportJson);
+        document.getElementById('btnExportJsonVault').addEventListener('click', exportJson);
+
+        const triggerImport = () => document.getElementById('inputJsonFile').click();
+        document.getElementById('btnImportJson').addEventListener('click', triggerImport);
+        document.getElementById('btnImportJsonVault').addEventListener('click', triggerImport);
+        document.getElementById('inputJsonFile').addEventListener('change', e => {
+          handleJsonImport(e.target.files && e.target.files[0]);
+          e.target.value = '';
+        });
+
+        document.getElementById('btnNewCharacter').addEventListener('click', () => {
+          state = {
+            id: uid(),
+            name: '',
+            title: '',
+            race: '인간',
+            className: '전사',
+            alignment: '중립 선',
+            level: 1,
+            autoVitals: true,
+            hpCur: 158,
+            hpMax: 158,
+            mpCur: 66,
+            mpMax: 66,
+            color: '#d4a44d',
+            avatarType: 'emblem',
+            avatarId: 'sword',
+            avatarDataUrl: '',
+            stats: { str: 12, dex: 12, int: 12, vit: 12, wis: 12, cha: 12 },
+            skills: [],
+            gear: [],
+            traits: [],
+            quote: '',
+            backstory: ''
+          };
+          syncAutoVitals();
+          renderAll();
+          showToast('새 빈 캐릭터 시트를 만들었습니다.');
+        });
+
+        document.getElementById('btnPrint').addEventListener('click', () => {
+          window.print();
+        });
+      }
+
+      function getStatSum() {
+        return STATS_META.reduce((acc, s) => acc + (Number(state.stats[s.key]) || 0), 0);
+      }
+
+      // Initialize
+      loadTheme();
+      loadVault();
+      initControls();
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
